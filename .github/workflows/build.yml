@@ -15,8 +15,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test the click rules
+        run: node test/links.test.mjs
+
       - name: Pack add-on
         run: ./build.sh
+
+      # Releases still build and publish without the signing secrets.
+      - name: Check release secrets
+        id: secrets
+        env:
+          SIGN: ${{ secrets.AMO_API_KEY != '' && secrets.AMO_API_SECRET != '' }}
+        run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
+
+      # "unlisted" means Mozilla signs the file but does not list it on its site.
+      - name: Sign with Mozilla
+        if: startsWith(github.ref, 'refs/tags/') && steps.secrets.outputs.sign == 'true'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: |
+          unzip -q dist/Glance.xpi -d "$RUNNER_TEMP/addon"
+          npx --yes web-ext@10.10.0 sign --channel unlisted \
+            --source-dir "$RUNNER_TEMP/addon" --artifacts-dir "$RUNNER_TEMP/signed"
+          mv "$RUNNER_TEMP"/signed/*.xpi dist/Glance.xpi
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
