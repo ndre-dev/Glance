@@ -10,17 +10,27 @@ No toolbar button, no settings, no accounts. It does not send the page address o
 
 - A normal click on a screenshot opens it over the pull request or issue
 - Escape, or a click on the dark area, closes it
+- The Tab key stays inside the modal while it is open
 - Arrow keys move between screenshots in the same comment
 - Click the image to see it at full size
 - Command-click, Control-click, Shift-click, and middle-click still open the file
 
 ## Install
 
-Zen and Firefox both refuse an unsigned add-on until signature checks are off.
+Mozilla has not signed Glance yet, so the steps depend on your browser.
+
+| Browser | Permanent install |
+|---|---|
+| Zen, Firefox Developer Edition, Nightly or ESR | Yes, after you turn off signature checks |
+| Standard Firefox or Beta | No. It ignores the setting. Use a [temporary add-on](#build-from-source) instead |
+
+To turn off signature checks:
 
 1. Open `about:config`.
 2. Set `xpinstall.signatures.required` to `false`.
 3. Leave that setting false. If you turn it back on, the browser disables this add-on.
+
+This setting applies to every add-on, not only Glance.
 
 ### Download
 
@@ -69,13 +79,29 @@ Screenshots in the same comment share one modal, so a before and after pair can 
 ## Requirements
 
 - Zen Browser, or Firefox 142 or later
-- `xpinstall.signatures.required` set to `false` for a permanent install
+- For a permanent install, a browser that allows unsigned add-ons. See [Install](#install)
 
 ## Check
 
 ```
 node test/links.test.mjs
 ```
+
+## Releasing
+
+1. Set `version` in `manifest.json`. Mozilla signs each version only once.
+2. Push a tag with the same number, such as `v1.2.0`.
+
+The Build workflow then:
+
+1. Tests the click rules and packs the add-on.
+2. Signs it with Mozilla, when the secrets are set. The add-on stays unlisted, so it does not appear on addons.mozilla.org.
+3. Publishes `Glance.xpi` to a GitHub release.
+
+| Secret | What it is |
+|---|---|
+| `AMO_API_KEY` | The JWT issuer from the [addons.mozilla.org API keys page](https://addons.mozilla.org/developers/addon/api/key/) |
+| `AMO_API_SECRET` | The JWT secret from the same page |
 
 ## Contributing
 

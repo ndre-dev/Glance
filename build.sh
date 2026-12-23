@@ -6,7 +6,6 @@ rm -f dist/Glance.xpi
 zip -r -X dist/Glance.xpi \
   manifest.json \
   content.js \
-  content.css \
   lib \
   icons \
   -x '*.DS_Store'

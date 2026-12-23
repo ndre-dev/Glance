@@ -89,36 +89,15 @@ function openViewer(hit) {
 
   if (viewer) viewer.close();
 
-  const dialog = document.createElement("div");
-  dialog.id = "ghim-modal";
-  dialog.setAttribute("role", "dialog");
-  dialog.setAttribute("aria-modal", "true");
-  for (const [property, value] of [
-    ["position", "fixed"],
-    ["inset", "0"],
-    ["z-index", "2147483646"],
-    ["width", "100%"],
-    ["height", "100%"],
-    ["max-width", "none"],
-    ["max-height", "none"],
-    ["margin", "0"],
-    ["padding", "0"],
-    ["border", "none"],
-    ["background", "transparent"],
-    ["overflow", "hidden"],
-    ["color-scheme", "dark"],
-    ["display", "block"],
-  ]) {
-    dialog.style.setProperty(property, value, "important");
-  }
-
-  const shadow = dialog.attachShadow({ mode: "open" });
+  // A <dialog> cannot hold a shadow root, so a plain element holds both. The
+  // shadow root keeps GitHub's styles out, and showModal() keeps the keyboard
+  // inside the modal.
+  const host = document.createElement("div");
+  host.id = "glance-modal";
+  const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = VIEWER_CSS;
-
-  const shell = document.createElement("div");
-  shell.className = "shell";
-  shell.part = "shell";
+  const dialog = document.createElement("dialog");
 
   const closeButton = iconButton("Close", CLOSE_PATH, "close");
   const prevButton = iconButton("Previous screenshot", PREV_PATH, "prev");
@@ -146,27 +125,22 @@ function openViewer(hit) {
   row.append(count, openLink);
   meta.append(caption, row);
 
-  shell.append(closeButton, prevButton, nextButton, stage, meta);
-  shadow.append(style, shell);
+  dialog.append(closeButton, prevButton, nextButton, stage, meta);
+  shadow.append(style, dialog);
 
-  const previousFocus = document.activeElement;
-  const scrollY = window.scrollY;
   const htmlOverflow = document.documentElement.style.overflow;
-  const bodyOverflow = document.body ? document.body.style.overflow : "";
 
+  // Also runs when the browser closes the dialog itself.
   function closeViewer() {
-    if (!dialog.isConnected) return;
+    if (!host.isConnected) return;
     window.removeEventListener("keydown", onKey, true);
-    dialog.remove();
+    dialog.close(); // Gives focus back to the link.
+    host.remove();
     document.documentElement.style.overflow = htmlOverflow;
-    if (document.body) document.body.style.overflow = bodyOverflow;
-    window.scrollTo(0, scrollY);
-    if (previousFocus instanceof HTMLElement) previousFocus.focus();
     if (viewer === state) viewer = null;
   }
 
   const state = {
-    dialog,
     items,
     index,
     request: 0,
@@ -238,9 +212,10 @@ function openViewer(hit) {
     caption.textContent = itemLoadError(items[state.index].alt);
   });
 
-  shell.addEventListener("click", (event) => {
-    if (event.target === shell) closeViewer();
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) closeViewer();
   });
+  dialog.addEventListener("close", closeViewer);
 
   function onKey(event) {
     if (viewer !== state) return;
@@ -259,9 +234,9 @@ function openViewer(hit) {
   window.addEventListener("keydown", onKey, true);
 
   document.documentElement.style.overflow = "hidden";
-  if (document.body) document.body.style.overflow = "hidden";
-  document.documentElement.append(dialog);
+  document.documentElement.append(host);
   show(index);
+  dialog.showModal();
   closeButton.focus();
   requestAnimationFrame(markZoom);
 }
@@ -310,23 +285,46 @@ const CLOSE_PATH = "M6 6 L18 18 M18 6 L6 18";
 const PREV_PATH = "M14 5 L7 12 L14 19";
 const NEXT_PATH = "M10 5 L17 12 L10 19";
 
+// Flat black, white and one aqua, the same as ndre.dev.
 const VIEWER_CSS = `
 :host {
-  color-scheme: dark;
+  all: initial;
 }
-.shell {
-  position: absolute;
+dialog {
+  --bg: #171717;
+  --fg: #f3f3f3;
+  --muted: #a6a6a6;
+  --line: #343434;
+  --aqua: #a3d6d3;
+
+  position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+  padding: 64px 84px 36px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+  color: var(--fg);
+  color-scheme: dark;
+  font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+dialog[open] {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  box-sizing: border-box;
-  padding: 64px 84px 36px;
-  background: rgba(8, 9, 12, 0.92);
-  color: #f5f5f4;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  gap: 16px;
+}
+dialog::backdrop {
+  background: none;
+}
+[hidden] {
+  display: none !important;
 }
 .stage {
   width: fit-content;
@@ -335,6 +333,7 @@ const VIEWER_CSS = `
   max-width: 100%;
   max-height: calc(100vh - 150px);
   overflow: auto;
+  border-radius: 12px;
 }
 .stage img {
   display: block;
@@ -342,18 +341,10 @@ const VIEWER_CSS = `
   max-height: calc(100vh - 150px);
   width: auto;
   height: auto;
-  border-radius: 8px;
-  background: #111;
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
   user-select: none;
-  -webkit-user-drag: none;
 }
 .stage img.can-zoom {
   cursor: zoom-in;
-}
-.stage.is-zoomed {
-  max-height: calc(100vh - 150px);
-  cursor: zoom-out;
 }
 .stage.is-zoomed img {
   max-width: none;
@@ -367,21 +358,19 @@ button {
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: white;
+  background: var(--bg);
+  color: var(--fg);
   cursor: pointer;
 }
 button:hover {
-  background: rgba(255, 255, 255, 0.24);
+  border-color: var(--aqua);
+  color: var(--aqua);
 }
-button:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 2px;
-}
-button[hidden] {
-  display: none;
+:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 4px;
 }
 .close {
   top: 16px;
@@ -406,32 +395,25 @@ button[hidden] {
 .row {
   margin: 0;
 }
-.caption {
-  font-size: 14px;
-  line-height: 1.4;
-}
-.caption[hidden] {
-  display: none;
-}
 .row {
   display: flex;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   margin-top: 6px;
-  font-size: 13px;
-  line-height: 1.4;
-}
-.count {
-  color: rgba(245, 245, 244, 0.72);
-}
-.count[hidden] {
-  display: none;
+  color: var(--muted);
+  font: 13px/20px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 .row a {
-  color: #d6defa;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--aqua);
+  text-underline-offset: 4px;
+}
+.row a:hover {
+  color: var(--aqua);
 }
 @media (max-width: 720px) {
-  .shell {
+  dialog {
     padding: 60px 16px 72px;
   }
   .prev,
@@ -442,12 +424,11 @@ button[hidden] {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .shell {
-    animation: ghim-in 120ms ease-out;
+  dialog {
+    animation: glance-in 120ms ease-out;
   }
 }
-@keyframes ghim-in {
+@keyframes glance-in {
   from { opacity: 0; }
-  to { opacity: 1; }
 }
 `;
