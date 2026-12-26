@@ -17,28 +17,17 @@ No toolbar button, no settings, no accounts. It does not send the page address o
 
 ## Install
 
-Mozilla has not signed Glance yet, so the steps depend on your browser.
+Mozilla has signed Glance, so it installs like any other add-on.
 
-| Browser | Permanent install |
-|---|---|
-| Zen, Firefox Developer Edition, Nightly or ESR | Yes, after you turn off signature checks |
-| Standard Firefox or Beta | No. It ignores the setting. Use a [temporary add-on](#build-from-source) instead |
-
-To turn off signature checks:
-
-1. Open `about:config`.
-2. Set `xpinstall.signatures.required` to `false`.
-3. Leave that setting false. If you turn it back on, the browser disables this add-on.
-
-This setting applies to every add-on, not only Glance.
-
-### Download
-
-1. Grab `Glance.xpi` from the [latest release](https://github.com/ndre-dev/Glance/releases/latest).
+1. Download `Glance.xpi` from the [latest release](https://github.com/ndre-dev/Glance/releases/latest). If the browser offers to install it straight away, accept and skip to step 5.
 2. Open `about:addons`.
 3. Open the gear menu. Choose **Install Add-on From File**.
 4. Select the `.xpi` file.
 5. Reload any open GitHub tabs.
+
+Glance does not update itself. To update, install the new file the same way.
+
+Did you install version 1.2.0 or earlier? You had to set `xpinstall.signatures.required` to `false` in `about:config`. Install the latest release, then set it back to `true`.
 
 ### Build from source
 
@@ -48,9 +37,9 @@ cd Glance
 ./build.sh
 ```
 
-The packed file is `dist/Glance.xpi`. Install it with the steps above.
+The packed file is `dist/Glance.xpi`. Mozilla has not signed this copy, so the browser refuses a normal install.
 
-You can also load the folder as a temporary add-on. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `manifest.json`. That copy lasts until you quit the browser.
+To try your own copy, load the folder as a temporary add-on. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `manifest.json`. That copy lasts until you quit the browser.
 
 ## Using it
 
@@ -79,7 +68,6 @@ Screenshots in the same comment share one modal, so a before and after pair can 
 ## Requirements
 
 - Zen Browser, or Firefox 142 or later
-- For a permanent install, a browser that allows unsigned add-ons. See [Install](#install)
 
 ## Check
 
